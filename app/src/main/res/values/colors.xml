@@ -1,0 +1,8 @@
+<resources>
+    <color name="ink">#E9EEE7</color>
+    <color name="muted">#9CA69D</color>
+    <color name="panel">#1C211E</color>
+    <color name="panel_light">#252C27</color>
+    <color name="accent">#D8FA83</color>
+    <color name="accent_dark">#24301E</color>
+</resources>
