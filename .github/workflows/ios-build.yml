@@ -1,0 +1,40 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ios-support]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile iPhone app
+        run: |
+          xcodebuild -project ios/PixelCollage.xcodeproj -target PixelCollage \
+            -configuration Release -sdk iphoneos -arch arm64 \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/PixelCollage-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p ios/build/Payload
+          cp -R "$RUNNER_TEMP/PixelCollage-build/PixelCollage.app" ios/build/Payload/
+          cd ios/build
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/PixelCollage.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/PixelCollage.app/Info.plist
+          file Payload/PixelCollage.app/PixelCollage
+          zip -qr pixel-collage-ios-v1.4-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-collage-ios-v1.4-unsigned
+          path: ios/build/pixel-collage-ios-v1.4-unsigned.ipa
+          if-no-files-found: error
