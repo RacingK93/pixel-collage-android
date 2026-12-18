@@ -4,3 +4,6 @@
 local.properties
 *.iml
 *.apk
+*.ipa
+**/xcuserdata/
+*.xcuserstate
