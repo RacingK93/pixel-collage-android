@@ -27,6 +27,7 @@ jobs:
           java-version: '17'
       - name: Build Android APK
         run: |
+          sed -i '/android.aapt2FromMavenOverride/d' gradle.properties
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
       - name: Prepare Android package
