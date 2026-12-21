@@ -6,6 +6,13 @@
 
 在 [GitHub Releases](https://github.com/RacingK93/pixel-collage-android/releases/latest) 下载最新版本。
 
+发布新版本时创建并推送版本标签即可，GitHub Actions 会自动编译 APK、IPA 并创建 Release。
+
+```bash
+git tag v1.4.2
+git push origin v1.4.2
+```
+
 | 平台 | 安装包 | 系统要求 |
 | --- | --- | --- |
 | Android | `pixel-collage-android-*.apk`，下载后安装 | Android 10 及以上 |

@@ -1,20 +1,41 @@
-name: Build iOS IPA
+name: Build and Release Pixel Collage
 
 on:
   push:
     branches: [main, ios-support]
+    tags: ['v*']
     paths:
       - "ios/**"
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle/**"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Android APK
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Prepare Android package
+        run: cp app/build/outputs/apk/debug/app-debug.apk "pixel-collage-android-${GITHUB_REF_NAME}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-package
+          path: pixel-collage-android-*.apk
+
+  ios:
     runs-on: macos-15
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Compile iPhone app
@@ -25,20 +46,34 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
       - name: Package unsigned IPA
-        id: package
         run: |
           mkdir -p ios/build/Payload
           cp -R "$RUNNER_TEMP/PixelCollage-build/PixelCollage.app" ios/build/Payload/
           cd ios/build
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/PixelCollage.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/PixelCollage.app/Info.plist
-          file Payload/PixelCollage.app/PixelCollage
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/PixelCollage.app/Info.plist)
           name="pixel-collage-ios-v${version}-unsigned"
           zip -qr "${name}.ipa" Payload
-          echo "name=$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.package.outputs.name }}
-          path: ios/build/${{ steps.package.outputs.name }}.ipa
+          name: ios-package
+          path: ios/build/*.ipa
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: 全像拼图 ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Android 和 iOS 双平台安装包。
+
+            iOS IPA 是未签名包，安装到普通 iPhone 前需要使用 Apple 开发者签名。
+          files: release-assets/*
