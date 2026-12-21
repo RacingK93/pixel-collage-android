@@ -163,27 +163,22 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, minHeight: 230)
                 .background(panel, in: RoundedRectangle(cornerRadius: 18))
             } else {
-                let maxWidth = model.photos.map(\.width).max() ?? 1
-                let maxHeight = model.photos.map(\.height).max() ?? 1
-                let aspect = CGFloat(maxWidth) / CGFloat(maxHeight)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: model.columns), spacing: 0) {
-                    ForEach(model.photos) { photo in
-                        Color.white
-                            .aspectRatio(aspect, contentMode: .fit)
-                            .overlay {
-                                Image(uiImage: photo.preview)
-                                    .resizable()
-                                    .scaledToFit()
-                            }
-                            .clipped()
-                    }
-                    let emptyCount = (model.columns - model.photos.count % model.columns) % model.columns
-                    ForEach(0..<emptyCount, id: \.self) { _ in
-                        Color.white.aspectRatio(aspect, contentMode: .fit)
+                let photos = model.photos
+                let layout = CollageLayout(photos: photos, columns: model.columns)
+                Canvas { context, size in
+                    let width = min(size.width, size.height / layout.heightRatio)
+                    let canvasSize = CGSize(width: width, height: width * layout.heightRatio)
+                    let x = (size.width - canvasSize.width) / 2
+                    let y = (size.height - canvasSize.height) / 2
+                    context.fill(Path(CGRect(x: x, y: y, width: canvasSize.width, height: canvasSize.height)), with: .color(.white))
+                    for (index, photo) in photos.enumerated() {
+                        let rect = layout.cell(index, in: canvasSize, pixelAligned: false)
+                            .offsetBy(dx: x, dy: y)
+                        context.draw(Image(uiImage: photo.preview), in: rect)
                     }
                 }
-                .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .frame(height: 265)
+                .background(panel, in: RoundedRectangle(cornerRadius: 12))
             }
         }
     }
@@ -199,7 +194,7 @@ struct ContentView: View {
             }
             .tint(accent)
             .disabled(model.busy)
-            Text("每张照片保持原始比例与方向，空余区域留白。")
+            Text("每张照片保持原始比例与方向，行内自动填满，不留白缝。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

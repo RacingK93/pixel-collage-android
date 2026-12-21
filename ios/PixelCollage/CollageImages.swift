@@ -12,6 +12,60 @@ struct CollagePhoto: Identifiable {
     let preview: UIImage
 }
 
+struct CollageLayout {
+    let preferredWidth: CGFloat
+    let heightRatio: CGFloat
+    private let cells: [CGRect]
+
+    init(photos: [CollagePhoto], columns: Int) {
+        var widestRow: CGFloat = 0
+        var top: CGFloat = 0
+        var cells: [CGRect] = []
+        for start in stride(from: 0, to: photos.count, by: columns) {
+            let end = min(start + columns, photos.count)
+            let row = photos[start..<end]
+            let aspectSum = row.reduce(CGFloat.zero) { sum, photo in
+                sum + CGFloat(photo.width) / CGFloat(photo.height)
+            }
+            let tallest = row.map(\.height).max() ?? 1
+            widestRow = max(widestRow, CGFloat(tallest) * aspectSum)
+            let bottom = top + 1 / aspectSum
+            var left: CGFloat = 0
+            for index in start..<end {
+                let photo = photos[index]
+                let right = index == end - 1 ? 1
+                    : left + CGFloat(photo.width) / CGFloat(photo.height) / aspectSum
+                cells.append(CGRect(x: left, y: top, width: right - left, height: bottom - top))
+                left = right
+            }
+            top = bottom
+        }
+        self.preferredWidth = widestRow
+        self.heightRatio = top
+        self.cells = cells
+    }
+
+    func exportSize(maxEdge: Int, pixelBudget: Double) -> CGSize {
+        let width = min(preferredWidth, CGFloat(maxEdge) / max(1, heightRatio),
+                        sqrt(CGFloat(pixelBudget) / heightRatio))
+        return CGSize(width: max(1, width.rounded()), height: max(1, (width * heightRatio).rounded()))
+    }
+
+    func cell(_ index: Int, in size: CGSize, pixelAligned: Bool) -> CGRect {
+        let normalized = cells[index]
+        let left = normalized.minX * size.width
+        let right = normalized.maxX * size.width
+        let top = normalized.minY / heightRatio * size.height
+        let bottom = normalized.maxY / heightRatio * size.height
+        if pixelAligned {
+            return CGRect(x: left.rounded(), y: top.rounded(),
+                          width: right.rounded() - left.rounded(),
+                          height: bottom.rounded() - top.rounded())
+        }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+}
+
 enum ExportMode {
     case png
     case jpg
@@ -25,12 +79,14 @@ enum CollageError: LocalizedError {
     case unreadablePhoto
     case emptySelection
     case cannotWriteImage
+    case canvasTooSmall
 
     var errorDescription: String? {
         switch self {
         case .unreadablePhoto: return "无法读取照片，请重新选择。"
         case .emptySelection: return "请先添加照片。"
         case .cannotWriteImage: return "无法生成图片，请稍后重试。"
+        case .canvasTooSmall: return "图片数量或长宽比超出当前画布容量。"
         }
     }
 }
@@ -57,11 +113,7 @@ enum CollageImages {
 
     static func export(photos: [CollagePhoto], columns: Int, mode: ExportMode) throws -> URL {
         guard !photos.isEmpty else { throw CollageError.emptySelection }
-        let rows = (photos.count + columns - 1) / columns
-        let maxWidth = photos.map(\.width).max() ?? 1
-        let maxHeight = photos.map(\.height).max() ?? 1
-        let fullWidth = Double(maxWidth) * Double(columns)
-        let fullHeight = Double(maxHeight) * Double(rows)
+        let layout = CollageLayout(photos: photos, columns: columns)
 
         // Keep the rendered bitmap within a practical memory budget for iPhone.
         // Orientation-aware source thumbnails are decoded individually.
@@ -70,14 +122,7 @@ enum CollageImages {
             mode == .png ? 48_000_000 : 24_000_000,
             Double(memory) / 160
         )
-        let scale = min(
-            1,
-            Double(mode.maxEdge) / max(fullWidth, fullHeight),
-            sqrt(pixelBudget / (fullWidth * fullHeight))
-        )
-        let cellWidth = max(1, Int(Double(maxWidth) * scale))
-        let cellHeight = max(1, Int(Double(maxHeight) * scale))
-        let canvasSize = CGSize(width: cellWidth * columns, height: cellHeight * rows)
+        let canvasSize = layout.exportSize(maxEdge: mode.maxEdge, pixelBudget: pixelBudget)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -89,26 +134,16 @@ enum CollageImages {
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: canvasSize))
             context.cgContext.interpolationQuality = .high
+            context.cgContext.setShouldAntialias(false)
 
             for (index, photo) in photos.enumerated() {
                 autoreleasepool {
                     guard decodingError == nil else { return }
                     do {
+                        let rect = layout.cell(index, in: canvasSize, pixelAligned: true)
+                        guard !rect.isEmpty else { throw CollageError.canvasTooSmall }
                         let source = try imageSource(photo.file)
-                        let ratio = min(
-                            Double(cellWidth) / Double(photo.width),
-                            Double(cellHeight) / Double(photo.height)
-                        )
-                        let width = max(1, CGFloat(Double(photo.width) * ratio))
-                        let height = max(1, CGFloat(Double(photo.height) * ratio))
-                        let image = try thumbnail(source, maxEdge: Int(ceil(max(width, height))))
-                        let left = CGFloat((index % columns) * cellWidth)
-                        let top = CGFloat((index / columns) * cellHeight)
-                        let rect = CGRect(
-                            x: left + (CGFloat(cellWidth) - width) / 2,
-                            y: top + (CGFloat(cellHeight) - height) / 2,
-                            width: width, height: height
-                        )
+                        let image = try thumbnail(source, maxEdge: Int(ceil(max(rect.width, rect.height))))
                         UIImage(cgImage: image).draw(in: rect)
                     } catch {
                         decodingError = error
