@@ -132,8 +132,17 @@ public class MainActivity extends android.app.Activity {
         TextView hint = label("每张图保持原始比例与方向，自动填满每一行，不留白缝。", 12, Color.rgb(156,166,157)); root.addView(hint);
 
         root.addView(sectionTitle("导出"));
-        exportButton = button("导出高清 PNG", true); exportButton.setEnabled(false); exportButton.setOnClickListener(v -> exportImage(false)); root.addView(exportButton, fullWidth(dp(52)));
-        compactExportButton = button("导出平衡 JPG（更小）", false); compactExportButton.setEnabled(false); compactExportButton.setOnClickListener(v -> exportImage(true)); root.addView(compactExportButton, fullWidth(dp(52)));
+        exportButton = button("导出高清 PNG", true);
+        exportButton.setEnabled(false);
+        exportButton.setOnClickListener(v -> exportImage(false));
+        root.addView(exportButton, fullWidth(dp(52)));
+
+        compactExportButton = button("导出平衡 JPG（更小）", false);
+        compactExportButton.setEnabled(false);
+        compactExportButton.setOnClickListener(v -> exportImage(true));
+        LinearLayout.LayoutParams compactParams = fullWidth(dp(52));
+        compactParams.topMargin = dp(16);
+        root.addView(compactExportButton, compactParams);
         progressBar = new ProgressBar(this); progressBar.setVisibility(View.GONE); root.addView(progressBar, centered(dp(36)));
         TextView foot = label("PNG 保留原图像素 · JPG 平衡体积与清晰度", 12, Color.rgb(156,166,157)); foot.setGravity(Gravity.CENTER); root.addView(foot, fullWidth(dp(34)));
     }

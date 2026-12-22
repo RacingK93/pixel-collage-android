@@ -205,8 +205,10 @@ struct ContentView: View {
             Text("导出")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            exportButton("导出高清 PNG", mode: .png, primary: true)
-            exportButton("导出平衡 JPG（更小）", mode: .jpg, primary: false)
+            VStack(spacing: 16) {
+                exportButton("导出高清 PNG", mode: .png, primary: true)
+                exportButton("导出平衡 JPG（更小）", mode: .jpg, primary: false)
+            }
             if model.busy {
                 HStack(spacing: 10) {
                     ProgressView().tint(accent)
