@@ -7,3 +7,4 @@ local.properties
 *.ipa
 **/xcuserdata/
 *.xcuserstate
+release-signing/

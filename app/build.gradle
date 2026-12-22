@@ -5,11 +5,35 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.pixelcollage.app'
+        applicationId 'com.racingk93.pixelcollage'
         minSdk 29
         targetSdk 35
-        versionCode 8
-        versionName '1.4.5'
+        versionCode 9
+        versionName '1.4.6'
+    }
+
+    signingConfigs {
+        release {
+            if (System.getenv('ANDROID_KEYSTORE_FILE') != null) {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (System.getenv('ANDROID_KEYSTORE_FILE') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+        release {
+            if (System.getenv('ANDROID_KEYSTORE_FILE') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 
     compileOptions {
